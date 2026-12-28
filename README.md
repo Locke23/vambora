@@ -48,5 +48,6 @@ Requisitos: Node 22, JDK 17 e Gradle 8.11 ou Android Studio.
 
 ## O que ainda não foi validado
 
-- O app do relógio não foi testado num relógio de verdade. Veja a [lista de conferência](docs/03-relogio.md#6-conferir-no-aparelho).
+- O app do relógio compila no CI, mas não foi testado num relógio de verdade. Veja a [lista de conferência](docs/03-relogio.md#6-conferir-no-aparelho).
+- O código dos sensores da Samsung (`watch/app/src/samsung`) ainda não foi compilado, porque o CI roda sem o SDK deles.
 - O Apps Script foi testado com serviços do Google simulados. `scripts/testar-drive.sh` confere a implantação real.
