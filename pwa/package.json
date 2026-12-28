@@ -1,0 +1,7 @@
+{
+  "name": "vambora-pwa",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node tests/server.mjs", "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.66.1" }
+}

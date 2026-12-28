@@ -1,0 +1,54 @@
+name: APK do relógio
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Nome da versão (opcional)
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  apk:
+    name: Testes e APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: 8.11.1
+      # O SDK da Samsung não pode ser redistribuído, então fica fora do repositório.
+      - name: Baixar SDK da Samsung (opcional)
+        env:
+          AAR_URL: ${{ secrets.SAMSUNG_AAR_URL }}
+          AAR_SHA256: ${{ secrets.SAMSUNG_AAR_SHA256 }}
+        run: |
+          if [ -z "$AAR_URL" ]; then
+            echo "::notice::SAMSUNG_AAR_URL ausente: APK sem bioimpedância, SpO2, HRV e temperatura."
+            exit 0
+          fi
+          curl -fsSL --retry 3 -o watch/app/libs/samsung-health-sensor-api.aar "$AAR_URL"
+          echo "$AAR_SHA256  watch/app/libs/samsung-health-sensor-api.aar" | sha256sum -c -
+      - name: Testar e compilar
+        env:
+          VERSION_NAME: ${{ inputs.version }}
+        run: gradle -p watch :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - run: cp watch/app/build/outputs/apk/debug/app-debug.apk vambora-watch.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vambora-watch
+          path: vambora-watch.apk
+          if-no-files-found: error
+          retention-days: 14
