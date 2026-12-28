@@ -43,7 +43,29 @@ Cada um é marcado uma vez só. Se você desmarcar, fica desmarcado.
 
 ## Backup
 
-Os dados ficam só no aparelho, no `localStorage`. Ajustes > **Salvar backup** abre o compartilhamento do iPhone: escolha Drive ou Arquivos. O token do relógio não vai no backup. Apagar o app da Tela de Início apaga os dados.
+Com o Drive conectado, o backup é automático. Uma cópia vai para a aba `backup` da planilha cerca de 15 s depois de cada mudança e ao sair do app. Fica uma por dia, dos últimos 30 dias.
+
+- **Celular novo ou app reinstalado:** conecte o Drive em Ajustes > Relógio. O app encontra o backup e pergunta em Hoje se você quer restaurar. Até você responder, nada é enviado.
+- **Voltar a um dia anterior:** Ajustes > Backup > **Restaurar do Drive**.
+- **Cópia em arquivo:** Ajustes > **Salvar arquivo**.
+
+O token não vai em nenhuma cópia. Sem o Drive conectado, os dados ficam só no aparelho, e apagar o app apaga tudo.
+
+## Resumo da semana
+
+Rotina > **Resumo da semana**, ou o atalho que aparece em Hoje no domingo e na segunda. Compara cada número com a semana ou medida anterior e dá uma sugestão por vez, nesta ordem:
+
+1. Perda acima de 1% por semana: comer mais.
+2. Repouso 5 BPM acima das 3 semanas anteriores (ou 3 BPM com HRV 10% menor ou sono curto): descansar.
+3. Sono médio abaixo de 6h30: dormir mais.
+4. Peso parado com menos de 70% dos treinos ou das marmitas em 14 dias: acertar a rotina.
+5. Peso parado com a rotina em dia: tirar uns 150 kcal ou somar 1.500 passos.
+
+Cintura caindo com peso parado conta como progresso. Depois de 12% de perda, a sugestão passa a ser manutenção. As regras estão em `advice()`.
+
+## Tendências
+
+Na aba Corpo: sono, batimento em repouso, HRV (30 dias) e gordura (90 dias). Toque no gráfico para ver o valor de um dia.
 
 ## Mudar o conteúdo
 

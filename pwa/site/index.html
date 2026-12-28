@@ -38,6 +38,7 @@ svg text{fill:var(--mut);font-size:13px}#ch{width:100%;height:210px;display:bloc
 .year{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px}.year i{aspect-ratio:1;border-radius:2px;background:var(--fill)}
 dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(100%,560px);max-width:100%;max-height:88dvh;margin:auto auto 0;border-radius:22px 22px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom))}dialog::backdrop{background:#0008}
 textarea{width:100%;min-height:80px;font:14px ui-monospace,monospace;border:0;border-radius:12px;background:var(--fill);color:inherit;padding:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 0;border-top:1px solid var(--line);font-weight:500}th{color:var(--mut);border:0}th:first-child,td:first-child{text-align:left}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc);font-weight:600}.tc{width:100%;height:84px;display:block;touch-action:pan-y}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:22px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
@@ -71,24 +72,38 @@ const MN=[
 [['Bowl de patinho, arroz e feijão',{patinho:160,arroz:45,feijao:30,tomate:80,cenoura:80,azeite:5},'Carne com cominho e páprica defumada. Leve o tomate à parte e junte depois de esquentar.'],['Escondidinho de frango com mandioquinha',{frango:170,mandioq:220,tomate:80,brocolis:100,azeite:5},'Amasse a mandioquinha com um pouco da água do cozimento. Frango desfiado com tomate embaixo. Congela muito bem.']],
 [['Tilápia assada com batata e vagem',{tilapia:200,batata:250,vagem:120,azeite:8},'Asse a batata primeiro por 25 min e a tilápia por mais 12. Congele os potes que não for comer em 2 dias.'],['Strogonoff leve de frango',{frango:180,arroz:50,tomate:120,cebola:40,cenoura:80,azeite:5},'Molho de tomate e, ao servir, 2 colheres de iogurte natural no lugar do creme. Congele sem o iogurte.']]];
 const TRIP=[['2027-01-31','Escolher destino e teto de gasto'],['2027-01-31','Conferir validade do passaporte (ideal: 6 meses além da volta)'],['2027-02-15','Checar visto e autorização de entrada do destino'],['2027-02-28','Combinar as datas com o gestor'],['2027-04-15','Comprar a passagem'],['2027-05-31','Reservar hospedagem com cancelamento grátis'],['2027-06-30','Pedir as férias no sistema'],['2027-07-15','Seguro viagem e vacinas exigidas'],['2027-07-31','Roteiro, câmbio e chip internacional']];
-const base=()=>({v:1,h:{},w:[],books:[1,2,3,4].map(q=>({t:'',p:0,at:0,q})),mark:{n:'',d:''},trip:{dest:'',a:'2027-07-01',b:'2027-07-14',goal:0,saved:0,ck:{}},shop:{},por:10,cfg:{...CFG},hab:HAB,bk:'',api:{url:'',token:''},wd:{},auto:{}});
+const base=()=>({v:1,h:{},w:[],books:[1,2,3,4].map(q=>({t:'',p:0,at:0,q})),mark:{n:'',d:''},trip:{dest:'',a:'2027-07-01',b:'2027-07-14',goal:0,saved:0,ck:{}},shop:{},por:10,cfg:{...CFG},hab:HAB,bk:'',api:{url:'',token:''},cloud:{on:0,at:0,sum:0},wd:{},auto:{}});
 let S=base(),ok=true;
-const load=o=>{const b=base();S={...b,...o,cfg:{...b.cfg,...o.cfg},mark:{...b.mark,...o.mark},trip:{...b.trip,...o.trip},api:{...b.api,...o.api}}};
+const load=o=>{const b=base();S={...b,...o,cfg:{...b.cfg,...o.cfg},mark:{...b.mark,...o.mark},trip:{...b.trip,...o.trip},api:{...b.api,...o.api},cloud:{...b.cloud,...o.cloud}}};
 try{const r=localStorage.getItem(KEY);if(r)load(JSON.parse(r))}catch{ok=false}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{toast('Não consegui salvar neste navegador')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{toast('Não consegui salvar neste navegador')}later()};
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2400)};
 const today=()=>D(iso(new Date()));
-let tab='hoje',sel=today(),wd=dow(sel),mo=0;
+let sg='agenda',rv=0,tab='hoje',sel=today(),wd=dow(sel),mo=0;
 
-// Relógio: a planilha no Drive devolve um documento por dia. POST sem cabeçalho extra evita o preflight, que o Apps Script não responde.
-let wmsg='';
+// Drive: a planilha tem um documento por dia do relógio e o backup deste app. POST sem cabeçalho extra evita o preflight, que o Apps Script não responde.
+let wmsg='',cmsg='',offer=null,busy=0,ct,dates=null;
 const hmm=m=>Math.floor(m/60)+'h'+String(Math.round(m%60)).padStart(2,'0');
-async function pull(say){const a=S.api;if(!a.url||!a.token)return;
- try{const r=await fetch(a.url,{method:'POST',body:JSON.stringify({op:'read',token:a.token,from:iso(add(today(),-45)),to:iso(today())})});
-  const j=await r.json().catch(()=>({error:'implantação'}));if(!j.ok)throw Error(j.error=='token'?'Token recusado':'O Drive respondeu com erro: '+j.error);
+const ERR={token:'Token recusado',op:'Atualize o Apps Script para ativar o backup',busy:'O Drive está ocupado, tento de novo depois'};
+async function call(b){const r=await fetch(S.api.url,{method:'POST',body:JSON.stringify({...b,token:S.api.token})}),j=await r.json().catch(()=>({error:'implantação'}));if(!j.ok)throw Error(ERR[j.error]||'O Drive respondeu com erro: '+j.error);return j}
+const why=e=>e instanceof TypeError?'Sem conexão com o Drive':e.message,linked=()=>!!(S.api.url&&S.api.token),idle=()=>!$('#dlg').open&&!/INPUT/.test(document.activeElement?.tagName);
+async function pull(say){if(!linked())return;
+ try{const j=await call({op:'read',from:iso(add(today(),-45)),to:iso(today())});
   for(const d of j.days){const{hr5,...x}=d;S.wd[d.date]=x;mark(x)}
-  wmsg='';save();if(!$('#dlg').open&&!/INPUT/.test(document.activeElement?.tagName))draw();if(say)toast('Relógio atualizado')}
- catch(e){wmsg=e instanceof TypeError?'Sem conexão com o Drive':e.message;if(say)toast(wmsg)}}
+  wmsg='';save();if(idle())draw();if(say)toast('Relógio atualizado')}
+ catch(e){wmsg=why(e);if(say)toast(wmsg)}
+ cloud()}
+// Backup: tudo, menos o que já está no Drive (dados do relógio) e a conexão.
+const copy=()=>{const{wd,api,cloud,...x}=S;return JSON.stringify(x)},hash=t=>{let h=7;for(let i=0;i<t.length;i++)h=h*31+t.charCodeAt(i)|0;return h};
+const later=()=>{clearTimeout(ct);ct=setTimeout(cloud,15000)};
+async function cloud(say){if(!linked()||busy||offer)return;busy=1;
+ try{if(!S.cloud.on){const j=await call({op:'load'});
+   // Aparelho novo com backup no Drive: pergunta antes, senão o app vazio apagaria o backup do dia.
+   if(j.data&&hash(j.data)!=hash(copy())){offer=j;if(idle())draw();return}S.cloud.on=1}
+  const d=copy(),h=hash(d);if(h!=S.cloud.sum){await call({op:'save',date:iso(new Date()),data:d});S.cloud={on:1,at:Date.now(),sum:h};localStorage.setItem(KEY,JSON.stringify(S))}
+  cmsg='';if(say)toast('Backup salvo no Drive')}
+ catch(e){cmsg=why(e);if(say)toast(cmsg)}finally{busy=0;const c=$('#cst');if(c)c.textContent=cst()}}
+const cst=()=>!linked()?'Conecte o Drive em Relógio, acima, para ter backup automático.':offer?'Há um backup no Drive. Escolha em Hoje se quer restaurar.':cmsg||(S.cloud.at?'Backup automático no Drive. Último: '+new Date(S.cloud.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace('.','')+'.':'Backup automático ligado. O primeiro sai em instantes.');
 // Marca o hábito uma vez só: se você desmarcar, fica desmarcado.
 function mark(x){const d=D(x.date),k=x.date,on=(id,c)=>{if(!c||S.auto[k]?.[id]||!S.hab.some(h=>h.id==id&&h.d.includes(dow(d))))return;(S.auto[k]||={})[id]=1;(S.h[k]||={})[id]=1};
  on('passos',x.steps>=8000);on('treino',(x.workouts||[]).reduce((s,w)=>s+(+w.min||0),0)>=20);
@@ -102,6 +117,47 @@ function watch(d){const x=S.wd[iso(d)];if(!x)return S.api.url?`<h2>Relógio</h2>
 const bias=()=>{const l=Object.values(S.wd).filter(x=>x.bia).sort((a,b)=>a.date<b.date?-1:1),z=l.at(-1),a=l[0];if(!z)return'';const f=(k,u)=>`<div><div class="big">${n1(+z.bia[k])}${u}</div><p class="m">${{fatPct:'gordura',muscleKg:'músculo'}[k]}${l.length>1?`, ${+z.bia[k]<+a.bia[k]?'−':'+'}${n1(Math.abs(z.bia[k]-a.bia[k]))} desde ${fd(D(a.date))}`:''}</p></div>`;
  return `<h2>Composição corporal</h2><div class="card"><div class="two">${f('fatPct','%')}${f('muscleKg',' kg')}</div><p class="m">Medida no relógio em ${fd(D(z.date))}. Compare sempre no mesmo horário, em jejum: a tendência vale mais que o número.</p></div>`};
 const isO=d=>S.cfg.office.includes(d);
+const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
+const val={sono:x=>+x.sleep?.min,rep:x=>+x.hr?.rest,hrv:x=>+x.hrv,fat:x=>+x.bia?.fatPct,passos:x=>+x.steps};
+const pts=(k,a,n)=>{const o=[];for(let i=0;i<n;i++){const d=add(a,i),x=S.wd[iso(d)],v=x?val[k](x):NaN;if(v>0)o.push([i,v,d])}return o};
+const avg=(k,a,n)=>mean(pts(k,a,n).map(p=>p[1]));
+const lastW=(e,k='kg')=>S.w.filter(x=>x.d<=e&&x[k]).at(-1);
+function week(m){const t=today(),n=Math.min(7,Math.max(0,diff(t,m)+1)),past=Math.min(7,Math.max(0,diff(t,m))),D7=[...Array(n)].map((_,i)=>add(m,i)),e=iso(add(m,6)),b=iso(add(m,-1)),dl=k=>{const z=lastW(e,k),a=lastW(b,k);return z&&z.d>b?[z[k],a?z[k]-a[k]:null]:null};
+ const pr=S.hab.find(h=>h.id=='treino'),fat=pts('fat',m,7).at(-1),fa=pts('fat',add(m,-35),35).at(-1);
+ return{tr:D7.filter(d=>S.h[iso(d)]?.treino).length,plan:pr?pr.d.length:0,hab:n?mean(D7.map(pct)):null,sono:avg('sono',m,7),passos:avg('passos',m,past),rep:avg('rep',m,7),hrv:avg('hrv',m,7),kg:dl('kg'),cm:dl('cm'),fat:fat?[fat[1],fa?fat[1]-fa[1]:null]:null}}
+/** Uma sugestão por vez, na ordem: segurança, descanso, rotina e só então comida. */
+function advice(){const t=today(),cut=phase(t)[3],z=S.w.at(-1),r=z&&S.w.filter(x=>{const g=diff(D(z.d),D(x.d));return g>=11&&g<=18}).at(-1);
+ const a=add(t,-6),b=add(t,-27),R=pts('rep',a,7),Q=pts('rep',b,21),up=R.length>=4&&Q.length>=7?mean(R.map(p=>p[1]))-mean(Q.map(p=>p[1])):0,h1=avg('hrv',a,7),h0=avg('hrv',b,21),sl=pts('sono',a,7),low=sl.length>=4&&mean(sl.map(p=>p[1]))<390;
+ const rate=r&&diff(t,D(z.d))<=9?(z.kg-r.kg)/r.kg/(diff(D(z.d),D(r.d))/7)*100:null;
+ if(cut&&rate!=null&&rate<=-1)return['Está caindo rápido demais',`${n1(-rate)}% por semana. Some uns 200 kcal por dia, de preferência perto do treino, pra não perder músculo.`];
+ if(up>=5||up>=3&&(h1&&h0&&h1<h0*.9||low))return['Descanse antes de apertar',`Seu batimento em repouso subiu ${Math.round(up)} BPM em relação às semanas anteriores. Durma mais, faça um treino leve e não corte comida agora. Se vier com febre ou mal-estar, procure um médico.`];
+ if(low)return['Durma mais',`Média de ${hmm(mean(sl.map(p=>p[1])))} por noite. Sono curto aumenta a fome e atrapalha manter músculo. Mire 7 h.`];
+ if(rate==null)return['Registre o peso toda semana','Com duas pesagens separadas por cerca de 2 semanas eu sugiro o ajuste. Quarta, em jejum, funciona bem.'];
+ if(!cut)return Math.abs(rate)<=.3?['Manutenção no ponto','Peso estável, como esta fase pede. Siga igual.']:rate<0?['Peso ainda caindo','Esta fase é de manutenção. Some uns 150 kcal por dia.']:['Peso subindo','Um pouco é água e carbo. Se continuar por mais 2 semanas, tire uns 150 kcal por dia.'];
+ if(rate<=-.2)return['No ritmo',`${n1(-rate)}% por semana. Não mexa em nada.`];
+ if(z.cm&&r.cm&&z.cm<=r.cm-1)return['Está funcionando',`O peso parou, mas a cintura caiu ${n1(r.cm-z.cm)} cm. Não mexa.`];
+ const T=[...Array(14)].map((_,i)=>add(t,-1-i)),ad=id=>{const h=S.hab.find(x=>x.id==id),p=h?T.filter(d=>h.d.includes(dow(d))):[];return p.length?p.filter(d=>S.h[iso(d)]?.[id]).length/p.length:1};
+ if(ad('treino')<.7||ad('marmita')<.7)return['Primeiro a rotina',`O peso parou, mas em 2 semanas você fez ${Math.round(ad('treino')*100)}% dos treinos e comeu ${Math.round(ad('marmita')*100)}% das marmitas. Volte pra 80% antes de cortar comida.`];
+ if(z.kg<S.w[0].kg*.88)return['Hora de parar o déficit','Você já perdeu mais de 12% do peso inicial. Passe pra manutenção e converse com um nutricionista antes de cortar mais.'];
+ return['Peso parado há 2 semanas','Escolha um: tire uns 150 kcal por dia ou some 1.500 passos. Só um ajuste a cada 2 semanas.']}
+const sgn=(v,f)=>v==null?'':Math.abs(v)<.05?'igual':(v>0?'+':'−')+f(Math.abs(v));
+function resumo(){const m=add(mon(today()),rv*7),a=week(m),b=week(add(m,-7)),i0=x=>Math.round(x).toLocaleString('pt-BR'),row=(n,v,d)=>v==null?'':`<div class="row"><span class="g">${n}</span><span class="m">${d||''}</span><b>${v}</b></div>`,cmp=(k,f)=>a[k]!=null&&b[k]!=null?sgn(a[k]-b[k],f):'';
+ const adv=rv>-2?advice():null;
+ return `<div class="card" style="display:flex;align-items:center;gap:8px"><button data-a="rv" data-n="-1" aria-label="Semana anterior">‹</button><b class="g" style="text-align:center">${fd(m)} a ${fd(add(m,6))}</b><button data-a="rv" data-n="1" aria-label="Próxima semana"${rv==0?' disabled style="opacity:.35"':''}>›</button></div>
+ ${adv?`<div class="card"><p class="m">Sugestão de hoje</p><h3 style="font-size:21px;margin:2px 0 4px">${adv[0]}</h3><p>${adv[1]}</p></div>`:''}
+ <div class="card"><div class="two"><div><div class="big">${a.tr} de ${a.plan}</div><p class="m">treinos</p></div><div><div class="big">${a.hab==null?'–':Math.round(a.hab*100)+'%'}</div><p class="m">dos hábitos</p></div></div></div>
+ <div class="card list">${row('Peso',a.kg&&n1(a.kg[0])+' kg',a.kg&&sgn(a.kg[1],x=>n1(x)+' kg'))}${row('Cintura',a.cm&&n1(a.cm[0])+' cm',a.cm&&sgn(a.cm[1],x=>n1(x)+' cm'))}${row('Gordura',a.fat&&n1(a.fat[0])+'%',a.fat&&sgn(a.fat[1],x=>n1(x)+' pt'))}${row('Sono por noite',a.sono&&hmm(a.sono),cmp('sono',x=>Math.round(x)+' min'))}${row('Passos por dia',a.passos&&i0(a.passos),cmp('passos',i0))}${row('Batimento em repouso',a.rep&&Math.round(a.rep)+' BPM',cmp('rep',x=>n1(x)))}${row('HRV à noite',a.hrv&&Math.round(a.hrv)+' ms',cmp('hrv',x=>n1(x)))||''}</div>
+ <p class="m">Ao lado de cada valor, a diferença para a medida ou semana anterior. As sugestões são regras simples, não substituem nutricionista ou médico.</p>`}
+const TS=[['sono','Sono','sono',30,hmm],['rep','Batimento em repouso','treino',30,v=>Math.round(v)+' BPM'],['hrv','HRV à noite','viagem',30,v=>Math.round(v)+' ms'],['fat','Gordura corporal','comida',90,v=>n1(v)+'%']];
+function trends(){if(!Object.keys(S.wd).length)return'';const t=today(),L=TS.map(x=>[x,pts(x[0],add(t,1-x[3]),x[3])]),ok=L.filter(l=>l[1].length>1),R=[...Array(14)].map((_,i)=>add(t,-i)).filter(d=>{const x=S.wd[iso(d)];return x&&TS.some(k=>val[k[0]](x)>0)});
+ return `<h2>Tendências</h2>${ok.map(([[k,n,c,N,f],P])=>{const v=P.map(p=>p[1]),m7=k=='fat'?v.at(-1):mean(P.filter(p=>p[0]>=N-7).map(p=>p[1]));return `<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><h3>${n}</h3><b id="tv-${k}" style="font-size:21px">${m7==null?'–':f(m7)}</b></div><p class="m" id="tl-${k}" style="text-align:right;margin:0">${k=='fat'?'última medida':'média de 7 dias'}</p><svg class="tc" data-k="${k}" role="img" aria-label="${n}, ${N} dias: de ${f(Math.min(...v))} a ${f(Math.max(...v))}" style="--c:var(--${c})"></svg></div>`}).join('')||'<div class="card"><p class="m">Os gráficos aparecem com 2 dias de dados do relógio.</p></div>'}
+ ${R.length?`<details class="card" style="padding:4px 16px"><summary>Ver números</summary><table><thead><tr><th>Dia</th><th>Sono</th><th>Repouso</th><th>HRV</th><th>Gordura</th></tr></thead><tbody>${R.map(d=>`<tr><td>${fd(d)}</td>${TS.map(k=>{const v=val[k[0]](S.wd[iso(d)]);return `<td>${v>0?k[4](v).replace(/ (BPM|ms)/,''):'–'}</td>`}).join('')}</tr>`).join('')}</tbody></table></details>`:''}`}
+function drawTrends(){document.querySelectorAll('.tc').forEach(s=>{const T=TS.find(x=>x[0]==s.dataset.k),N=T[3],a=add(today(),1-N),P=pts(T[0],a,N),W=s.clientWidth,H=84,v=P.map(p=>p[1]);let lo=Math.min(...v),hi=Math.max(...v);const pad=Math.max((hi-lo)*.12,hi*.01);lo-=pad;hi+=pad;const x=i=>6+i/(N-1)*(W-12),y=u=>4+(hi-u)/(hi-lo)*(H-26);
+ // Falhas de mais de 3 dias quebram a linha (na gordura, medida toda semana, 21).
+ const gap=T[0]=='fat'?21:3;let d='';P.forEach((p,i)=>d+=(i&&p[0]-P[i-1][0]<=gap?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1));
+ s.innerHTML=`<line x1="0" x2="${W}" y1="${H-19}" y2="${H-19}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="var(--c)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${P.length<16?P.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4" fill="var(--c)" stroke="var(--card)" stroke-width="2"/>`).join(''):''}<g class="cur" style="display:none"><line y1="0" y2="${H-19}" stroke="var(--mut)"/><circle r="5" fill="var(--c)" stroke="var(--card)" stroke-width="2"/></g><text x="0" y="${H-3}">${fd(a)}</text><text x="${W}" y="${H-3}" text-anchor="end">hoje</text>`;
+ const V=$('#tv-'+T[0]),L=$('#tl-'+T[0]),v0=V.textContent,l0=L.textContent,g=s.querySelector('.cur'),mv=e=>{const q=e.clientX-s.getBoundingClientRect().left,p=P.reduce((b,c)=>Math.abs(x(c[0])-q)<Math.abs(x(b[0])-q)?c:b);g.style.display='';g.firstChild.setAttribute('x1',x(p[0]));g.firstChild.setAttribute('x2',x(p[0]));g.lastChild.setAttribute('cx',x(p[0]));g.lastChild.setAttribute('cy',y(p[1]));V.textContent=T[4](p[1]);L.textContent=fd(p[2],{weekday:'short',day:'numeric',month:'short'})},out=()=>{g.style.display='none';V.textContent=v0;L.textContent=l0};
+ s.onpointerdown=s.onpointermove=mv;s.onpointerleave=s.onpointerup=s.onpointercancel=out})}
 const habs=d=>S.hab.filter(h=>h.d.includes(dow(d)));
 const pct=d=>{const l=habs(d),k=S.h[iso(d)]||{};return l.length?l.filter(h=>k[h.id]).length/l.length:0};
 const mins=t=>{const[a,b]=t.split(':');return a*60+ +b},hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -122,19 +178,20 @@ const V={
 hoje(){const l=habs(sel),k=S.h[iso(sel)]||{},n=l.filter(h=>k[h.id]).length,isT=iso(sel)==iso(today()),p=phase(sel),m=mon(sel),dd=S.mark.d?diff(D(S.mark.d),today()):0;
  return head(isT?'Hoje':fd(sel,{weekday:'long'}).replace('-feira','').replace(/^./,c=>c.toUpperCase()),fd(sel,{weekday:'long',day:'numeric',month:'long'})+(dow(sel)<5?(isO(dow(sel))?', presencial':', em casa'):''))
  +`<div class="week">${DN.map((x,i)=>{const d=add(m,i),q=pct(d);return `<button data-a="day" data-d="${iso(d)}" aria-pressed="${iso(d)==iso(sel)}">${x}<b style="color:var(--ink)">${d.getDate()}</b><span class="bar" style="width:26px;height:5px;margin:0"><i style="width:${q*100}%"></i></span></button>`}).join('')}</div>
+ ${offer?`<div class="card"><h3>Há um backup no Drive</h3><p class="m">Salvo em ${esc(offer.date.split('-').reverse().join('/'))}. Restaurar substitui o que está neste aparelho.</p><div class="acts"><button class="p" data-a="take">Restaurar</button><button data-a="keep">Manter este aparelho</button></div></div>`:''}${isT&&(dow(sel)==6||dow(sel)==0)?`<div class="card list"><button class="row b" data-a="rev" data-n="${dow(sel)?0:-1}"><span class="g"><b>Revisar a semana</b><br><span class="m">Resumo e ajuste sugerido</span></span><span aria-hidden="true">›</span></button></div>`:''}
  <div class="card hero">${ring(n/(l.length||1),n+'/'+l.length,'hábitos')}<div><h3>${p[1]}</h3><p class="m">${p[2]}</p>${dd>0?`<p><b>${dd} dias</b> até ${esc(S.mark.n||fd(D(S.mark.d)))}</p>`:''}</div></div>
  <h2>Hábitos</h2><div class="card list">${l.map(h=>`<button class="row b done" data-a="hab" data-id="${esc(h.id)}" aria-pressed="${!!k[h.id]}" style="--c:var(--${esc(h.c)})">${CK}<span class="g">${esc(h.n)}${h.id=='treino'?`<span class="m"><br>${TR[dow(sel)]}</span>`:''}</span></button>`).join('')||'<p class="m">Nenhum hábito para este dia.</p>'}</div>
  ${watch(sel)}<h2>Agenda</h2>${agenda(dow(sel),isT)}`},
 semana(){const o=S.cfg.office.length;return head('Rotina',`${o} dias presenciais e 5 treinos por semana`)
- +`<div class="pills">${DN.map((x,i)=>`<button data-a="wd" data-i="${i}" aria-pressed="${wd==i}">${x}</button>`).join('')}</div><h3 style="margin:0 0 10px">${wd>4?'Fim de semana':isO(wd)?'Presencial':'Em casa'}: ${TR[wd]}</h3>${agenda(wd,false)}
+ +`<div class="pills">${[['agenda','Agenda'],['resumo','Resumo da semana']].map(x=>`<button data-a="seg" data-k="${x[0]}" aria-pressed="${sg==x[0]}">${x[1]}</button>`).join('')}</div>`+(sg=='resumo'?resumo():`<div class="pills">${DN.map((x,i)=>`<button data-a="wd" data-i="${i}" aria-pressed="${wd==i}">${x}</button>`).join('')}</div><h3 style="margin:0 0 10px">${wd>4?'Fim de semana':isO(wd)?'Presencial':'Em casa'}: ${TR[wd]}</h3>${agenda(wd,false)}
  <p class="m">Exercícios, séries e cargas ficam no <a href="https://locke23.github.io/training-sheet/" target="_blank" rel="noopener" style="color:var(--acc)">seu app de treino</a>.</p>
- <h2>Se o dia sair do plano</h2><div class="card"><p><b>Perdeu a quinta?</b> Junte costas ao full body de sábado.</p><p><b>Fretado atrasou?</b> Faça só os 2 primeiros exercícios. Vale como treino.</p><p><b>Semana pesada?</b> Mantenha quarta, sexta e sábado e corte o resto.</p></div>`},
+ <h2>Se o dia sair do plano</h2><div class="card"><p><b>Perdeu a quinta?</b> Junte costas ao full body de sábado.</p><p><b>Fretado atrasou?</b> Faça só os 2 primeiros exercícios. Vale como treino.</p><p><b>Semana pesada?</b> Mantenha quarta, sexta e sábado e corte o resto.</p></div>`)},
 corpo(){const w=S.w,a=w[0],z=w.at(-1),p=phase(today());
  const wk=a?(()=>{let k=a.kg;for(let d=D(a.d);iso(d)<'2027-07-31';d=add(d,7))if(phase(d)[3])k*=1-RATE;return k})():0;
  return head('Corpo','Secar até julho, manter depois')
  +`<div class="card">${z?`<div class="two"><div><div class="big">${n1(z.kg)} kg</div><p class="m">${fd(D(z.d))}${w.length>1?`, ${z.kg<=a.kg?'−':'+'}${n1(Math.abs(z.kg-a.kg))} kg no total`:''}</p></div><div><div class="big">${n1(wk)} kg</div><p class="m">referência para o fim de julho</p></div></div><svg id="ch" role="img" aria-label="Peso registrado e linha do plano"></svg><p class="m">Pontos: seu peso. Linha tracejada: queda de 0,45% por semana nas fases de cutting.</p>`:'<h3>Registre o primeiro peso</h3><p class="m">A referência para julho é calculada a partir dele. Pese-se na quarta, em jejum.</p>'}
  <form id="wf"><div class="two" style="margin-top:12px"><label>Peso (kg)<input id="kg" inputmode="decimal" required></label><label>Cintura (cm)<input id="cm" inputmode="decimal" placeholder="opcional"></label></div><div class="acts"><button class="p">Salvar medida de hoje</button></div></form></div>
- ${bias()}<h2>Fases</h2><div class="card list">${PH.slice(0,5).map((x,i)=>`<div class="row"><div class="g"><b>${x[1]}</b>${x==p?' <span style="color:var(--acc)">agora</span>':''}<div class="m">${fd(D(x[0]))} a ${fd(add(D(PH[i+1][0]),-1))}. ${x[2]}</div></div></div>`).join('')}</div>
+ ${bias()}${trends()}<h2>Fases</h2><div class="card list">${PH.slice(0,5).map((x,i)=>`<div class="row"><div class="g"><b>${x[1]}</b>${x==p?' <span style="color:var(--acc)">agora</span>':''}<div class="m">${fd(D(x[0]))} a ${fd(add(D(PH[i+1][0]),-1))}. ${x[2]}</div></div></div>`).join('')}</div>
  <h2>Como ajustar</h2><div class="card"><p>Peso parado por 2 semanas: tire uns 150 kcal por dia ou some 1.500 passos.</p><p>Caindo mais de 1% por semana: coma mais, pra não perder músculo.</p><p>Cintura caindo com peso parado: está funcionando, não mexa.</p></div>
  ${w.length?`<h2>Medidas</h2><div class="card list">${w.slice().reverse().slice(0,12).map(x=>`<div class="row"><span class="g">${fd(D(x.d))}</span><b>${n1(x.kg)} kg</b><span class="m">${x.cm?n1(x.cm)+' cm':''}</span><button class="t" data-a="delw" data-d="${x.d}" aria-label="Apagar medida de ${fd(D(x.d))}">Apagar</button></div>`).join('')}</div>`:''}`},
 marmitas(){const b=add(mon(add(today(),dow(today())>4?2:0)),mo*7),i=((Math.round(diff(b,D('2027-01-04'))/7)%4)+4)%4,M=MN[i],wkk=iso(b),ck=S.shop[wkk]||{},P=S.por,q=[Math.ceil(P/2),Math.floor(P/2)],T={};
@@ -163,7 +220,7 @@ function chart(){const s=$('#ch');if(!s||!S.w.length)return;const W=s.clientWidt
  o+=`<polyline points="${pl.map(p=>x(p[0])+','+y(p[1])).join(' ')}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 5"/><polyline points="${S.w.map(w=>x(D(w.d))+','+y(w.kg)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`+S.w.map(w=>`<circle cx="${x(D(w.d))}" cy="${y(w.kg)}" r="4.5" fill="var(--acc)"/>`).join('');s.innerHTML=o}
 
 const IC={hoje:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',semana:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',corpo:'<path d="M3 12h3l3-7 5 14 3-7h4"/>',marmitas:'<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM3 10h18M8 6c0-2 2-1 2-3M13 6c0-2 2-1 2-3"/>',metas:'<path d="M5 21V4h12l-2 4 2 4H5"/>'},LB={hoje:'Hoje',semana:'Rotina',corpo:'Corpo',marmitas:'Marmitas',metas:'Metas'};
-function draw(){$('#app').innerHTML=V[tab]();$('#nav').innerHTML=Object.keys(LB).map(k=>`<button data-a="tab" data-k="${k}"${k==tab?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${LB[k]}</button>`).join('');chart()}
+function draw(){$('#app').innerHTML=V[tab]();$('#nav').innerHTML=Object.keys(LB).map(k=>`<button data-a="tab" data-k="${k}"${k==tab?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${LB[k]}</button>`).join('');chart();drawTrends()}
 const again=(sel)=>{draw();if(sel)$(sel)?.focus({preventScroll:true})};
 function dlg(){const c=S.cfg;$('#dlg').innerHTML=`<div class="top"><h1 style="font-size:26px">Ajustes</h1><button data-a="close" class="p">Pronto</button></div>
  <h3>Dias presenciais</h3><div class="pills" style="margin-top:8px">${DN.slice(0,5).map((x,i)=>`<button data-a="off" data-i="${i}" aria-pressed="${c.office.includes(i)}">${x}</button>`).join('')}</div>
@@ -171,11 +228,15 @@ function dlg(){const c=S.cfg;$('#dlg').innerHTML=`<div class="top"><h1 style="fo
  <h3>Hábitos</h3><div class="card list" style="margin-top:8px">${S.hab.map((h,i)=>`<div class="row"><span class="g">${esc(h.n)}<br><span class="m">${h.d.length==7?'todo dia':h.d.map(d=>DN[d]).join(', ')}</span></span><button class="t" data-a="delh" data-i="${i}">Remover</button></div>`).join('')}<div class="row"><input id="nh" class="g" placeholder="Novo hábito, todo dia" aria-label="Novo hábito"><button data-a="addh">Adicionar</button></div></div>
  <h3>Data importante</h3><div class="card two" style="margin-top:8px"><label>O que é<input data-m="n" value="${esc(S.mark.n)}" placeholder="ex.: a prova"></label><label>Quando<input type="date" data-m="d" value="${esc(S.mark.d)}"></label></div>
  <h3>Relógio</h3><div class="card" style="margin-top:8px">${top===self?`<label>URL do Apps Script<input data-p="url" type="url" autocapitalize="off" value="${esc(S.api.url)}" placeholder="https://script.google.com/…/exec"></label><label style="margin-top:10px">Token de leitura<input data-p="token" type="password" autocomplete="off" value="${esc(S.api.token)}"></label><div class="acts"><button data-a="pull">Atualizar agora</button></div>`:'<p class="m">A conexão com o Galaxy Watch funciona no app instalado, não nesta prévia.</p>'}</div>
- <h3>Backup</h3><div class="card" style="margin-top:8px"><p class="m">Seus dados ficam só neste aparelho. Salve uma cópia no Drive ou no Arquivos de vez em quando.${S.bk?' Último backup: '+fd(D(S.bk))+'.':''}</p><div class="acts"><button class="p" data-a="exp">Salvar backup</button><button data-a="copy">Copiar dados</button></div><label style="margin-top:14px">Restaurar de um arquivo<input type="file" id="imp" accept=".json,application/json"></label><label style="margin-top:10px">Ou cole os dados aqui<textarea id="pst"></textarea></label><button data-a="paste">Restaurar do texto</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
-function restore(t){try{const o=JSON.parse(t);if(!o||typeof o.h!='object'||!Array.isArray(o.w)||!Array.isArray(o.hab)||!Array.isArray(o.books))throw 0;const tk=S.api.token;load(o);S.api.token||=tk;save();$('#dlg').close();draw();toast('Dados restaurados')}catch{toast('Esse backup não é válido')}}
-const dump=()=>JSON.stringify({...S,api:{url:S.api.url,token:''}});
+ <h3>Backup</h3><div class="card" style="margin-top:8px"><p class="m" id="cst">${esc(cst())}</p>${linked()?`<div class="acts"><button class="p" data-a="cnow">Salvar agora</button>${dates?'':'<button data-a="clist">Restaurar do Drive</button>'}</div>${dates?(dates.length?`<label style="margin-top:12px">Backup de<select id="cd">${dates.map(d=>`<option value="${esc(d)}">${fd(D(d),{weekday:'short',day:'numeric',month:'short'})}</option>`).join('')}</select></label><div class="acts"><button data-a="cload">Restaurar este</button></div>`:'<p class="m">Ainda não há backup no Drive.</p>'):''}`:''}<p class="m" style="margin-top:14px">Cópia em arquivo${S.bk?', última em '+fd(D(S.bk)):''}</p><div class="acts"><button data-a="exp">Salvar arquivo</button><button data-a="copy">Copiar dados</button></div><label style="margin-top:14px">Restaurar de um arquivo<input type="file" id="imp" accept=".json,application/json"></label><label style="margin-top:10px">Ou cole os dados aqui<textarea id="pst"></textarea></label><button data-a="paste">Restaurar do texto</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
+function restore(t){try{const o=JSON.parse(t);if(!o||typeof o.h!='object'||!Array.isArray(o.w)||!Array.isArray(o.hab)||!Array.isArray(o.books))throw 0;const{api,cloud:cl,wd}=S;load(o);S.api={url:api.url||S.api.url,token:api.token||S.api.token};S.cloud=cl;S.wd={...wd,...S.wd};save();$('#dlg').close();draw();toast('Dados restaurados');pull();return true}catch{toast('Esse backup não é válido')}}
+const dump=()=>JSON.stringify({...S,api:{url:S.api.url,token:''},cloud:undefined});
 const A={
- pull(){pull(true)},
+ pull(){pull(true)},cnow(){cloud(true)},
+ async clist(){try{dates=(await call({op:'load'})).dates.filter(d=>/^\d{4}-\d\d-\d\d$/.test(d));dlg()}catch(e){toast(why(e))}},
+ async cload(e,b){if(b.textContent!='Confirmar?'){b.textContent='Confirmar?';return}try{const j=await call({op:'load',date:$('#cd').value});dates=null;if(restore(j.data))S.cloud.on=1}catch(e){toast(why(e))}},
+ take(){const t=offer.data;offer=null;S.cloud.on=1;restore(t)},keep(){offer=null;S.cloud.on=1;save();draw();cloud(true)},
+ seg(e){sg=e.k;rv=0;again(`[data-a=seg][data-k="${e.k}"]`)},rv(e){rv=Math.min(0,rv+ +e.n);again(`[data-a=rv][data-n="${e.n}"]`)},rev(e){tab='semana';sg='resumo';rv=+e.n;history.replaceState(null,'','#semana');draw();scrollTo(0,0)},
  tab(e){tab=e.k;if(tab=='hoje')sel=today();if(location.hash.slice(1)!=tab)history.replaceState(null,'','#'+tab);draw();scrollTo(0,0)},
  day(e){sel=D(e.d);again(`[data-a=day][data-d="${e.d}"]`)},wd(e){wd=+e.i;again(`[data-a=wd][data-i="${e.i}"]`)},
  hab(e){const k=S.h[iso(sel)]||={};if(k[e.id])delete k[e.id];else k[e.id]=1;save();again(`[data-id="${CSS.escape(e.id)}"]`)},
@@ -187,18 +248,18 @@ const A={
  delh(e){S.hab=S.hab.filter((_,i)=>i!=e.i);save();dlg()},addh(){const n=$('#nh').value.trim();if(!n)return;S.hab=[...S.hab,{id:'h'+Date.now(),n,c:'sono',d:[0,1,2,3,4,5,6]}];save();dlg()},
  async exp(){const n='vambora-'+iso(new Date())+'.json',f=new File([dump()],n,{type:'application/json'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else if(top!==self)return toast('Aqui, use Copiar dados');else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click()}S.bk=iso(new Date());save();toast('Backup gerado')}catch(e){if(e.name!='AbortError')toast('Não deu. Use Copiar dados')}},
  async copy(){try{await navigator.clipboard.writeText(dump());toast('Dados copiados')}catch{toast('O navegador bloqueou a cópia')}},paste(){restore($('#pst').value)}};
-addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset)});
-$('#dlg').addEventListener('close',draw);
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset,b)});
+$('#dlg').addEventListener('close',()=>{dates=null;draw()});
 addEventListener('submit',e=>{e.preventDefault();const kg=num($('#kg').value),cm=num($('#cm').value);if(!(kg>30&&kg<250))return toast('Confira o peso');const d=iso(new Date());S.w=[...S.w.filter(x=>x.d!=d),{d,kg,...(cm>30?{cm}:{})}].sort((a,b)=>a.d<b.d?-1:1);save();draw();toast('Medida salva')});
 addEventListener('change',e=>{const t=e.target,s=t.dataset;if(t.id=='imp'&&t.files[0])return t.files[0].text().then(restore);
  if(s.m){S.mark[s.m]=t.value;save()}
- else if(s.p){S.api[s.p]=t.value.trim();save()}
+ else if(s.p){S.api[s.p]=t.value.trim();S.cloud={on:0,at:0,sum:0};offer=null;save()}
  else if(s.c&&t.value){S.cfg[s.c]=t.value;save()}
  else if(s.b){S.books[s.b][s.f]=s.f=='t'?t.value:Math.max(0,parseInt(t.value)||0);save();if(s.f!='t')setTimeout(()=>{const a=document.activeElement?.dataset||{};again(a.b?`[data-b="${a.b}"][data-f="${a.f}"]`:'')},0)}
  else if(s.t){if(/^[ab]$/.test(s.t)&&!t.value)return;S.trip[s.t]=/goal|saved/.test(s.t)?parseInt(t.value.replace(/\D/g,''))||0:t.value;if(S.trip.b<S.trip.a)S.trip.b=iso(add(D(S.trip.a),13));save();if(s.t!='dest')setTimeout(()=>{const a=document.activeElement?.dataset||{};again(a.t?`[data-t="${a.t}"]`:'')},0)}});
 const route=()=>{const h=location.hash.slice(1);if(V[h]&&h!=tab){tab=h;draw()}};addEventListener('hashchange',route);
-let W0=innerWidth;addEventListener('resize',()=>{if(innerWidth!=W0){W0=innerWidth;chart()}});
-let last=iso(today());document.addEventListener('visibilitychange',()=>{if(!document.hidden){const n=iso(today());if(n!=last){last=n;sel=today();wd=dow(sel)}if(!$('#dlg').open&&!/INPUT/.test(document.activeElement?.tagName))draw();pull()}});
+let W0=innerWidth;addEventListener('resize',()=>{if(innerWidth!=W0){W0=innerWidth;chart();drawTrends()}});
+let last=iso(today());document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(ct);cloud()}else{const n=iso(today());if(n!=last){last=n;sel=today();wd=dow(sel)}if(!$('#dlg').open&&!/INPUT/.test(document.activeElement?.tagName))draw();pull()}});
 if(V[location.hash.slice(1)])tab=location.hash.slice(1);draw();if(!ok)toast('Sem acesso aos dados salvos');pull();
 if(top===self&&/^https?:/.test(location.protocol)){navigator.storage?.persist?.();navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 }

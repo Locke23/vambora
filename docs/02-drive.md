@@ -28,6 +28,8 @@ No app instalado: Ajustes > Relógio. Cole a URL e o `READ_TOKEN` e toque em **A
 
 ## Atualizar o script
 
+Se o PWA mostrar "Atualize o Apps Script para ativar o backup", a implantação ainda está com o código antigo.
+
 - **À mão:** cole o código novo e use Implantar > **Gerenciar implantações** > Editar > Versão: Nova. "Nova implantação" criaria outra URL.
 - **Pelo GitHub:** veja abaixo.
 

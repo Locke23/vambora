@@ -1,10 +1,11 @@
 /**
- * Recebe os dados do relógio, guarda nesta planilha e entrega ao PWA.
+ * Recebe os dados do relógio, guarda nesta planilha e entrega ao PWA. Também guarda o backup diário do PWA.
  * Roda na sua conta Google. A linha abaixo limita o acesso do script a esta planilha, sem ver o resto do Drive.
  * @OnlyCurrentDoc
  */
 const FIELDS = ['steps', 'dist', 'kcal', 'floors', 'elev', 'hr', 'hr5', 'sleep', 'hrv', 'skin', 'spo2', 'bia', 'workouts'];
 const HEAD = ['data', 'enviado', 'passos', 'km', 'kcal', 'sono (h)', 'repouso', 'HRV', 'SpO2', 'gordura %', 'músculo kg', 'treino (min)', 'json'];
+const KEEP = 30, PART = 45000, PARTS = 9; // backup: dias guardados, e pedaços que cabem numa célula (limite de 50 mil)
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** Rode uma vez pelo editor. Os tokens aparecem no registro de execução. */
@@ -27,6 +28,8 @@ function handle_(b) {
   const p = PropertiesService.getScriptProperties(), is = k => !!p.getProperty(k) && b.token === p.getProperty(k);
   if (b.op === 'write') return is('WRITE_TOKEN') ? write_(b.days) : { ok: false, error: 'token' };
   if (b.op === 'read') return is('READ_TOKEN') ? read_(b.from, b.to) : { ok: false, error: 'token' };
+  if (b.op === 'save') return is('READ_TOKEN') ? save_(b.date, b.data) : { ok: false, error: 'token' };
+  if (b.op === 'load') return is('READ_TOKEN') ? load_(b.date) : { ok: false, error: 'token' };
   return { ok: false, error: 'op' };
 }
 
@@ -79,4 +82,42 @@ function line_(m) {
 function read_(from, to) {
   if (!DATE.test(from) || !DATE.test(to) || from > to) return { ok: false, error: 'range' };
   return { ok: true, days: rows_(sheet_()).filter(r => r.date >= from && r.date <= to).map(r => { const d = JSON.parse(r.json); delete d.hr5; return d; }) };
+}
+
+function backup_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName('backup');
+  if (!s) {
+    s = ss.insertSheet('backup');
+    s.getRange('A:K').setNumberFormat('@');
+    s.getRange(1, 1, 1, 3).setValues([['data', 'enviado', 'conteúdo (não edite)']]);
+    s.setFrozenRows(1);
+  }
+  return s;
+}
+function dates_(s) { const n = s.getLastRow() - 1; return n < 1 ? [] : s.getRange(2, 1, n, 1).getDisplayValues().map(x => x[0]); }
+
+/** Uma linha por dia. O envio seguinte do mesmo dia substitui o anterior, e ficam os últimos 30 dias. */
+function save_(date, data) {
+  if (!DATE.test(date) || typeof data !== 'string' || data.length > PART * PARTS) return { ok: false, error: 'data' };
+  const o = JSON.parse(data);
+  if (!o || typeof o.h !== 'object' || !Array.isArray(o.w)) return { ok: false, error: 'data' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const s = backup_(), all = dates_(s), i = all.indexOf(date), row = [date, new Date().toISOString()];
+    // O "|" impede a planilha de ler um pedaço como número, data ou fórmula.
+    for (let k = 0; k < PARTS; k++) row.push(k * PART < data.length ? '|' + data.slice(k * PART, (k + 1) * PART) : '');
+    s.getRange(i < 0 ? all.length + 2 : i + 2, 1, 1, row.length).setValues([row]);
+    if (i < 0 && all.length >= KEEP) s.deleteRow(all.indexOf(all.slice().sort()[0]) + 2);
+    return { ok: true };
+  } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+/** Sem data, devolve o mais recente. Sem nenhum backup, data vem nulo. */
+function load_(date) {
+  const s = backup_(), all = dates_(s), dates = all.slice().sort().reverse(), d = date || dates[0], i = all.indexOf(d);
+  if (i < 0) return date ? { ok: false, error: 'range' } : { ok: true, data: null, dates: [] };
+  const v = s.getRange(i + 2, 1, 1, 2 + PARTS).getValues()[0];
+  return { ok: true, date: d, at: v[1], data: v.slice(2).map(x => String(x).slice(1)).join(''), dates: dates };
 }

@@ -18,12 +18,23 @@ Resposta: `{ "ok": true, "saved": 1 }`. `saved` conta só os dias aceitos. Até 
 
 Resposta: `{ "ok": true, "days": [ ... ] }`. O campo `hr5` não volta na leitura; ele fica na planilha.
 
+## Backup do PWA no Drive
+
+As duas operações usam o `READ_TOKEN`.
+
+```json
+{ "op": "save", "token": "READ_TOKEN", "date": "2027-01-06", "data": "{...}" }
+{ "op": "load", "token": "READ_TOKEN", "date": "2027-01-06" }
+```
+
+`data` é o JSON do app em texto, até 405 mil caracteres. `save` substitui o do mesmo dia. `load` sem `date` devolve o mais recente, com `dates` listando os disponíveis; sem nenhum, `data` vem `null`.
+
 ## Erros
 
 | `error` | Significado |
 |---|---|
 | `token` | Token errado ou `setup` não foi executado |
-| `days`, `range` | Data ou lista inválida |
+| `days`, `range`, `data` | Data ou lista inválida |
 | `busy` | Outro envio em andamento. O relógio tenta de novo |
 | `op`, `invalid` | Pedido malformado ou erro interno. Veja Execuções no Apps Script |
 
@@ -52,6 +63,8 @@ Tipos de treino: `strength`, `treadmill`, `hiit`, `bike`, `walk`.
 ## Planilha
 
 Aba `dias`, uma linha por data. As colunas da esquerda são para você ler e fazer gráficos. A última, `json`, é a que o sistema usa: não edite.
+
+Aba `backup`, uma linha por dia, no máximo 30. O conteúdo é dividido em pedaços de 45 mil caracteres por causa do limite por célula. Não edite.
 
 ## Backup do PWA
 
