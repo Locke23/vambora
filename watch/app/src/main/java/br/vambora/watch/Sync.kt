@@ -32,6 +32,8 @@ class Config(c: Context) {
     val token: String get() = p.getString("token", "")!!
     val height: Float get() = p.getFloat("height", 0f)
     val birth: Int get() = p.getInt("birth", 0)
+    /** Informado, ou 220 menos a idade. Sem ano de nascimento, 190. */
+    val maxHr: Int get() = p.getInt("maxhr", 0).takeIf { it in 120..230 } ?: if (birth > 1900) 220 - (LocalDate.now().year - birth) else 190
     val gender: Int get() = p.getInt("gender", 1)
 }
 

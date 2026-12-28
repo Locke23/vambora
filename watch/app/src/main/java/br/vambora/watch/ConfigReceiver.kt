@@ -14,6 +14,7 @@ class ConfigReceiver : BroadcastReceiver() {
             intent.getStringExtra("token")?.let { putString("token", it.trim()) }
             if (intent.hasExtra("height")) putFloat("height", intent.getFloatExtra("height", 0f))
             if (intent.hasExtra("birth")) putInt("birth", intent.getIntExtra("birth", 0))
+            if (intent.hasExtra("maxhr")) putInt("maxhr", intent.getIntExtra("maxhr", 0))
             if (intent.hasExtra("gender")) putInt("gender", intent.getIntExtra("gender", 1))
         }.commit()
         Sync.now(context)

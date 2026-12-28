@@ -37,6 +37,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, "vambora.db", nul
         readableDatabase.rawQuery("SELECT t,v FROM m WHERE k=? AND t>=? AND t<? ORDER BY t", arrayOf(k, "$a", "$b")).use { c ->
             buildList { while (c.moveToNext()) add(c.getLong(0) to c.getDouble(1)) }
         }
+    fun last(k: String, before: Long): Pair<Long, Double>? =
+        readableDatabase.rawQuery("SELECT t,v FROM m WHERE k=? AND t<? ORDER BY t DESC LIMIT 1", arrayOf(k, "$before")).use { if (it.moveToFirst()) it.getLong(0) to it.getDouble(1) else null }
     fun prune(before: Long) { writableDatabase.delete("m", "t<?", arrayOf("$before")) }
 
     /** Documento do dia. Campo sem dado fica de fora, e a planilha mantém o que já tinha. */

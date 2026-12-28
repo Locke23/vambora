@@ -40,6 +40,9 @@ object Calc {
         return List(288) { if (c[it] > 0) Math.round(s[it] / c[it]).toInt() else null }
     }
 
+    /** Zona de 0 a 4 pelo percentual do batimento máximo: 60, 70, 80 e 90%. */
+    fun zone(hr: Int, max: Int): Int = ((hr * 100 / max) / 10 - 5).coerceIn(0, 4)
+
     /** Repouso estimado: percentil 5 das médias de 5 min. Precisa de ao menos 2 h de leituras. */
     fun resting(five: List<Int?>): Int? {
         val v = five.filterNotNull().sorted()

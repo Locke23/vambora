@@ -28,6 +28,8 @@ sequenceDiagram
 | `SessionService.kt` | Treino e modo noite em serviço de primeiro plano |
 | `Sensors.kt` | Interface dos sensores da Samsung |
 | `src/samsung`, `src/stub` | Implementação real ou vazia, escolhida pela presença do AAR |
+| `MainActivity.kt` | Telas, navegação e batimento ao vivo com o app aberto |
+| `Ui.kt` | Cores, ícones, anel, listas curvas e textos. Medidas numa tela de 480 x 480 |
 | `Calc.kt` | Sono, HRV, médias e repouso. Puro, com testes na JVM |
 | `Db.kt` | SQLite e montagem do documento do dia |
 | `Sync.kt` | Envio e leitura da configuração |
@@ -48,6 +50,10 @@ sequenceDiagram
 **Erro no corpo.** O Apps Script sempre responde HTTP 200. Os clientes olham `ok`.
 
 **PWA sem framework.** Um arquivo, sem build e sem dependência em produção. As dependências de `pwa/package.json` são só de teste.
+
+**Interface em Views, sem Compose.** As telas são poucas e desenhadas sob medida. Sem Compose o APK fica menor e há menos dependências para atualizar.
+
+**Tela apagada.** Só treino e modo noite continuam visíveis com o braço abaixado, atualizando uma vez por minuto.
 
 **Sem segredo no APK.** URL, token, altura e ano de nascimento chegam por ADB depois de instalar.
 

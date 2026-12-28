@@ -41,13 +41,13 @@ O PWA funciona sozinho. Drive e relógio podem ficar para depois.
 cd pwa && npm ci && npm run dev          # http://127.0.0.1:4173
 npx playwright install chromium && npm test
 cd .. && node --test drive/code.test.mjs # Apps Script com serviços simulados
-gradle -p watch :app:testDebugUnitTest :app:assembleDebug   # ou abra watch/ no Android Studio
+scripts/build.sh                         # APK do relógio, ou abra watch/ no Android Studio
 ```
 
-Requisitos: Node 22, JDK 17 e Gradle 8.11 ou Android Studio.
+Requisitos: Node 22 e Android Studio (ou JDK 17 com o Android SDK).
 
 ## O que ainda não foi validado
 
-- O app do relógio compila no CI, mas não foi testado num relógio de verdade. Veja a [lista de conferência](docs/03-relogio.md#6-conferir-no-aparelho).
-- O código dos sensores da Samsung (`watch/app/src/samsung`) ainda não foi compilado, porque o CI roda sem o SDK deles.
+- O app do relógio já roda num Galaxy Watch 7, mas a coleta de vários dias, a noite inteira e a bateria ainda não foram conferidas. Veja a [lista de conferência](docs/03-relogio.md#6-conferir-no-aparelho).
+- O código dos sensores da Samsung (`watch/app/src/samsung`) confere com o SDK 1.4.1, mas o CI não compila essa parte, porque roda sem o SDK.
 - O Apps Script foi testado com serviços do Google simulados. `scripts/testar-drive.sh` confere a implantação real.

@@ -4,7 +4,8 @@ plugins {
 }
 
 // Com o AAR da Samsung em app/libs entram bioimpedância, SpO2, HRV e temperatura. Sem ele o app compila com o resto.
-val samsung = file("libs/samsung-health-sensor-api.aar").exists()
+val samsungAar = fileTree("libs") { include("samsung-health-sensor-api*.aar") }.files.maxByOrNull { it.name }
+val samsung = samsungAar != null
 
 android {
     namespace = "br.vambora.watch"
@@ -26,9 +27,10 @@ android {
 }
 
 dependencies {
-    if (samsung) implementation(files("libs/samsung-health-sensor-api.aar"))
+    samsungAar?.let { implementation(files(it)) }
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.health:health-services-client:1.1.0")
+    implementation("androidx.wear:wear:1.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")

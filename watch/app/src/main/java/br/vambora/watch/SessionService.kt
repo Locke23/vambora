@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.Instant
 
-data class Live(val mode: String = "", val since: Long = 0, val hr: Int = 0, val kcal: Int = 0, val msg: String = "")
+data class Live(val mode: String = "", val since: Long = 0, val hr: Int = 0, val kcal: Int = 0, val skin: Float = 0f, val msg: String = "")
 
 /** Treino (batimento a cada segundo) e noite (batimento, HRV e temperatura da pele). */
 class SessionService : Service() {
@@ -64,7 +64,7 @@ class SessionService : Service() {
             Samsung.night(this,
                 hr = { t, v -> if (t - minuteAt >= 60_000) flushMinute(t); minute += v; live.value = live.value.copy(hr = v) },
                 ibi = { t, l -> if (t - ibiAt >= 300_000) flushIbi(t); ibi += l },
-                skin = { t, v -> db.put("skin", t / 60_000 * 60_000, v.toDouble()) },
+                skin = { t, v -> db.put("skin", t / 60_000 * 60_000, v.toDouble()); live.value = live.value.copy(skin = v) },
                 error = { live.value = live.value.copy(msg = it) })
         } catch (e: Exception) { live.value = live.value.copy(msg = e.message ?: "Erro"); null }
         nightEnd = scope.launch { delay(11 * 3_600_000L); finish() }

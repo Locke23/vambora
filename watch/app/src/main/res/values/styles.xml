@@ -1,0 +1,7 @@
+<resources>
+    <!-- O gesto de voltar é tratado na MainActivity: sem isso, deslizar fecharia o app em qualquer tela. -->
+    <style name="App" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowSwipeToDismiss">false</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

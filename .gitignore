@@ -10,3 +10,4 @@ local.properties
 watch/app/libs/*.aar
 pessoal*.json
 .DS_Store
+*.apk

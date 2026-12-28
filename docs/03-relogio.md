@@ -12,7 +12,7 @@ Sem ele o app coleta batimento, passos, distância, calorias, andares, sono e tr
 
 Baixe o **Samsung Health Sensor SDK** em https://developer.samsung.com/health/sensor e pegue o `samsung-health-sensor-api.aar`. Ele não pode ser redistribuído, por isso não está aqui. Escolha um caminho:
 
-- **Compilar no computador:** copie para `watch/app/libs/` e compile. O git ignora o arquivo.
+- **Compilar no computador:** copie para `watch/app/libs/`, com ou sem a versão no nome, e rode `scripts/build.sh`. O git ignora o arquivo.
 - **Compilar no GitHub:** guarde o arquivo num endereço privado com link de download direto e crie os secrets `SAMSUNG_AAR_URL` e `SAMSUNG_AAR_SHA256` (`sha256sum arquivo.aar`).
 
 ## 3. Preparar o relógio
@@ -54,10 +54,14 @@ Aceite as permissões e escolha **Permitir o tempo todo** para os sensores. Para
 
 | Botão | Quando |
 |---|---|
-| Treino | Começo e fim de cada treino |
-| Modo noite | Ao deitar. Encerre ao acordar; ele para sozinho em 11 h |
-| Composição corporal | Uma vez por semana, em jejum, no mesmo horário |
-| Oxigênio (SpO2) | Quando quiser, com o braço apoiado |
+| Treinar | Começo e fim de cada treino. Encerrar pede um segundo toque |
+| Modo noite | Ao deitar. Toque em Acordei ao levantar; ele para sozinho em 11 h |
+| Medir o corpo | Uma vez por semana, em jejum, no mesmo horário |
+| Oxigênio | Quando quiser, com o braço apoiado |
 | Enviar agora | Para não esperar o envio de 30 em 30 min |
+
+Toque nos passos, ou deslize para cima, para abrir Hoje, onde ficam os quatro últimos botões. Deslize para a direita para voltar.
+
+As zonas de batimento usam 220 menos a idade. Para usar seu máximo real, preencha `MAX_HR` no `.env` e rode `scripts/relogio.sh`.
 
 Não use a bioimpedância com marca-passo ou outro implante eletrônico, nem na gravidez. As medidas servem para acompanhar tendência, não para diagnóstico.
