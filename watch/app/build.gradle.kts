@@ -30,11 +30,11 @@ dependencies {
     samsungAar?.let { implementation(files(it)) }
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.health:health-services-client:1.1.0")
-    implementation("androidx.wear:wear:1.3.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.wear:wear:1.4.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0")
 }
